@@ -26,6 +26,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm exec -- playwright install --with-deps chromium --no-shell
+      # Ubuntu restricts user namespaces for downloaded browsers. Use Chrome's
+      # installed sandbox helper rather than disabling Chromium's sandbox.
+      - name: Locate the Chromium sandbox
+        if: runner.os == 'Linux'
+        run: |
+          test -u /opt/google/chrome/chrome-sandbox
+          echo "CHROME_DEVEL_SANDBOX=/opt/google/chrome/chrome-sandbox" >> "$GITHUB_ENV"
       - run: npm test
       - run: npm run test:page
       - run: npm run test:e2e
