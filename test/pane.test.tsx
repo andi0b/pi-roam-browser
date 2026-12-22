@@ -20,6 +20,7 @@ const url = "http://localhost:3000/";
 const initial: BrowserState = {
 	tabs: [{ id: "1", title: "Example", url }],
 	active: "1",
+	fitPane: true,
 	viewport,
 	control: "agent",
 	frame: "AA==",
@@ -42,6 +43,7 @@ async function render() {
 				state.control = "idle";
 				break;
 			case "resize":
+				state.fitPane = false;
 				state.viewport = { width: command.width, height: command.height };
 				break;
 			case "diagnostics":

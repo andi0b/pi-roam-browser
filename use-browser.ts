@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { BrowserState, Command, Reply } from "./protocol.ts";
+import type { BrowserState, Command, Reply, Viewport } from "./protocol.ts";
 
 export type Run = (command: Command) => Promise<Reply>;
 
@@ -11,9 +11,14 @@ export function useBrowser(run: Run) {
 	const [installing, setInstalling] = useState(false);
 	const [error, setError] = useState("");
 	const [connectionError, setConnectionError] = useState("");
-	const poll = useEffectEvent((since?: number) =>
-		run(since === undefined ? { action: "state" } : { action: "state", since }),
-	);
+	// Piggyback the latest measurement on the next poll. Layout isn't a user action:
+	// it must neither take over from the agent nor extend the idle timeout.
+	const pendingSize = useRef<Viewport | undefined>(undefined);
+	const poll = useEffectEvent((since?: number) => {
+		const size = pendingSize.current;
+		pendingSize.current = undefined;
+		return run({ action: "state", since, pane: size });
+	});
 	useEffect(() => {
 		let closed = false;
 		let timer: ReturnType<typeof setTimeout>;
@@ -98,5 +103,5 @@ export function useBrowser(run: Run) {
 			})
 			.catch((reason) => setError(String(reason)));
 	}
-	return { pane, state, installation, installing, install, act, error, setError, connectionError };
+	return { pane, pendingSize, state, installation, installing, install, act, error, setError, connectionError };
 }

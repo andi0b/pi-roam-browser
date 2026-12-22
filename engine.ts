@@ -2,8 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { BrowserContext, CDPSession, chromium, Page } from "playwright";
 import { diagnostics, pageAction } from "./browser-page.ts";
-import type { BrowserState, Command, Point, Reply, Scope } from "./protocol.ts";
+import type { BrowserState, Command, Point, Reply, Scope, Viewport } from "./protocol.ts";
 
+// Before a pane connects, agent-only tabs still need a deterministic viewport.
 const viewport = { width: 1280, height: 800 };
 const idleTimeout = 30 * 60 * 1000;
 let revision = 0;
@@ -16,11 +17,22 @@ class Tab {
 	timer?: NodeJS.Timeout;
 	frame?: string;
 	revision = 0;
+	fitPane = true;
 	scroll?: Point;
 
 	constructor(page: Page, paused: () => boolean) {
 		this.page = page;
 		this.logs = diagnostics(page, paused);
+	}
+
+	async resize({ width, height }: Viewport) {
+		if (![width, height].every((size) => Number.isInteger(size) && size >= 100 && size <= 4096))
+			throw new Error("Viewport dimensions must be integers between 100 and 4096");
+		const current = this.page.viewportSize();
+		if (current?.width === width && current.height === height) return;
+		await this.page.setViewportSize({ width, height });
+		const session = await this.session;
+		await session?.send("Emulation.setVisibleSize", { width, height });
 	}
 
 	// Only encode frames for panes that are actively watching. CDP can keep
@@ -38,10 +50,17 @@ class Tab {
 		// reports 390 px. Match the screencast surface to the input coordinate space.
 		await session.send("Emulation.setVisibleSize", this.page.viewportSize() ?? viewport);
 		session.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+			void session.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+			const size = this.page.viewportSize();
+			// The native window can finish resizing after setVisibleSize and restore
+			// Chromium's minimum width. Correct the surface before showing that frame.
+			if (size && (metadata.deviceWidth !== size.width || metadata.deviceHeight !== size.height)) {
+				void session.send("Emulation.setVisibleSize", size).catch(() => {});
+				return;
+			}
 			this.frame = data;
 			this.scroll = { x: metadata.scrollOffsetX, y: metadata.scrollOffsetY };
 			this.revision = ++revision;
-			void session.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
 		});
 		await session.send("Page.startScreencast", { format: "jpeg", quality: 80 });
 		return session;
@@ -145,6 +164,7 @@ class Project {
 		return {
 			tabs,
 			active: active?.id ?? "",
+			fitPane: active?.fitPane ?? true,
 			viewport: active?.page.viewportSize() ?? viewport,
 			control: this.access.signal.aborted ? "human" : group.agents ? "agent" : "idle",
 			revision: active?.revision ?? 0,
@@ -156,7 +176,7 @@ class Project {
 	async run(scope: Scope, command: Command): Promise<Reply> {
 		const { agent, conversation } = scope;
 		const { action } = command;
-		if (agent && ["state", "takeover", "resume", "install"].includes(action))
+		if (agent && ["state", "takeover", "resume", "install", "fit"].includes(action))
 			throw new Error("This action is reserved for the browser owner");
 		if (this.closing) await this.closing;
 		const signal = agent ? this.access.signal : undefined;
@@ -210,7 +230,10 @@ class Project {
 	}
 
 	private async act(group: Group, command: Command, folder: string, signal?: AbortSignal): Promise<Reply> {
-		if (command.action === "state") return { state: await this.state(group, command.since, true) };
+		if (command.action === "state") {
+			if (group.active?.fitPane && command.pane) await group.active.resize(command.pane);
+			return { state: await this.state(group, command.since, true) };
+		}
 		if (command.action === "tabs") return { result: await this.state(group) };
 		if (command.action === "switch" || command.action === "close") {
 			const tab = group.tabs.find((tab) => tab.id === command.tab);
@@ -222,12 +245,13 @@ class Project {
 		const tab = group.active;
 		if (!tab) throw new Error("Open a new browser tab first");
 		if (command.action === "diagnostics") return { result: tab.logs.read(command.panel) };
+		if (command.action === "fit") {
+			tab.fitPane = true;
+			return {};
+		}
 		if (command.action === "resize") {
-			const { width, height } = command;
-			if (![width, height].every((size) => Number.isInteger(size) && size >= 100 && size <= 4096))
-				throw new Error("Viewport dimensions must be integers between 100 and 4096");
-			await tab.page.setViewportSize({ width, height });
-			tab.stop();
+			await tab.resize(command);
+			tab.fitPane = false;
 			return { result: tab.page.viewportSize() };
 		}
 		return pageAction(tab.page, command, folder, signal);

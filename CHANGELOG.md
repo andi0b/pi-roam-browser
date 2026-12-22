@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Changed
+
+- New tabs follow the pane size by default. Select **Fit pane** to return from a fixed viewport.
+
 ## [0.1.0]
 
 ### Added

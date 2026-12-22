@@ -5,6 +5,7 @@ import type { Command, Point, Region, Viewport } from "./protocol.ts";
 type ScreenProps = {
 	frame: string;
 	viewport: Viewport;
+	pendingSize?: React.RefObject<Viewport | undefined>;
 	mode: "annotate" | "inspect" | undefined;
 	human: boolean;
 	action: (command: Command) => void;
@@ -45,15 +46,24 @@ function keyCommand(event: KeyboardEvent): Command | undefined {
 	return { action: "key", key: chord.filter(Boolean).join("+") };
 }
 
-export function Screen({ frame, viewport, mode, human, action, children }: ScreenProps) {
+export function Screen({ frame, viewport, pendingSize, mode, human, action, children }: ScreenProps) {
 	const stage = useRef<HTMLDivElement>(null);
 	const [height, setHeight] = useState<number>();
 	// Container query lengths can resolve to zero while Pi creates the split.
 	useLayoutEffect(() => {
-		const observer = new ResizeObserver(([entry]) => setHeight(entry.contentRect.height));
+		const observer = new ResizeObserver(([{ contentRect }]) => {
+			const { width, height } = contentRect;
+			setHeight(height);
+			if (!pendingSize || !width || !height) return;
+			const clamp = (n: number) => Math.min(4096, Math.max(100, Math.round(n)));
+			pendingSize.current = { width: clamp(width), height: clamp(height) };
+		});
 		observer.observe(stage.current!);
-		return () => observer.disconnect();
-	}, []);
+		return () => {
+			observer.disconnect();
+			if (pendingSize) pendingSize.current = undefined;
+		};
+	}, [pendingSize]);
 	const start = useRef<Point | null>(null);
 	const [selection, setSelection] = useState<Region>();
 	function pointer(event: PointerEvent<HTMLDivElement>, phase: "down" | "move" | "up") {
