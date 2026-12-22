@@ -1,5 +1,7 @@
 {
-	"name": "rolandkakonyi-browser",
+	"name": "pi-roam-browser",
+	"private": true,
+	"repository": "github:rolandkakonyi/pi-roam-browser",
 	"version": "0.1.0",
 	"type": "module",
 	"exports": {
@@ -25,7 +27,7 @@
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\"",
 		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"test/*.test.tsx\"",
-		"test:e2e": "PI_ROAM_BROWSER_TESTS=1 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 test/e2e.test.ts"
+		"test:e2e": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 test/e2e.ts"
 	},
 	"dependencies": {
 		"playwright": "1.66.1"

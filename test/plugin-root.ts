@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 // Pi forbids nested plugins: the built-ins live under the checkout's node_modules in a development install.
 export async function pluginRoot(t: TestContext) {
 	const source = fileURLToPath(new URL("../", import.meta.url));
-	const root = await realpath(await mkdtemp(join(tmpdir(), "pi-browser-test-")));
+	const root = await realpath(await mkdtemp(join(tmpdir(), "pi-roam-browser-test-")));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	for (const name of await readdir(source)) {
 		if (/\.(tsx?|css)$/.test(name) || name === "plugin.json" || name === "package.json") {

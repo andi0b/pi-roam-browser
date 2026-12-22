@@ -10,7 +10,7 @@ import { BrowserEngine } from "../engine.ts";
 import type { BrowserState, Command, Scope } from "../protocol.ts";
 
 async function fixture(t: TestContext, idle?: number) {
-	const root = await mkdtemp(join(tmpdir(), "pi-browser-"));
+	const root = await mkdtemp(join(tmpdir(), "pi-roam-browser-"));
 	const folder = join(root, "project");
 	await mkdir(folder);
 	const engine = new BrowserEngine(join(root, "profiles"), chromium, idle);
@@ -157,7 +157,7 @@ test("uploads and downloads are regular project files only, with no overwrite or
 	await run({ action: "navigate", url });
 	await writeFile(join(folder, "in.txt"), "from project");
 	await writeFile(join(root, "out.txt"), "outside");
-	await symlink(root, join(folder, "link"));
+	await symlink(root, join(folder, "link"), "junction");
 	const upload = (path: string) => run({ action: "upload", selector: "#file", path });
 	const download = (path: string) => run({ action: "download", selector: "a", path });
 	await assert.rejects(upload("link/out.txt"), /inside the project/);

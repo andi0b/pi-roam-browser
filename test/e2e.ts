@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { it } from "node:test";
+import { BACKGROUND_CONTEXT as context, SIGN_IN_STORAGE } from "@earendil-works/pi-roam/v1";
+import { CodingApp, Project } from "@earendil-works/pi-roam/v1/coding";
+import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
+import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	callAnswer,
+	ids,
+	owner,
+	TEST_MODEL_PROVIDER,
+	type TestServer,
+	targetPath,
+	testModelProvider,
+	testServer,
+} from "@earendil-works/pi-roam/v1/testing";
+import { chromium, type Page } from "playwright";
+import { pluginRoot } from "./plugin-root.ts";
+
+// Only the model is scripted. Its calls go through code mode, the session worker and the plugin's server facet.
+async function session(server: TestServer, url: string) {
+	const user = await owner(server, context);
+	const by = { kind: "person", person: user.person } as const;
+	const pi = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+	const evaluate = callAnswer("codemode", {
+		code: `return await tools.rolandkakonyi__browser__tools__evaluate({script:"fetch('/probe').then(r => r.ok)"})`,
+	});
+	const provider = await testModelProvider(
+		server,
+		{
+			workspace: pi,
+			by: user,
+			script: [
+				callAnswer("codemode", {
+					code: `return await tools.rolandkakonyi__browser__tools__navigate({url:${JSON.stringify(url)}})`,
+				}),
+				"Navigation complete",
+				evaluate,
+				"First attempt complete",
+				evaluate,
+				"Second attempt complete",
+				"Feedback received",
+			],
+		},
+		context,
+	);
+	return server.host.root(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const { workspace: project } = await makeWorkspace(
+			things,
+			Project,
+			{ workspace: pi, name: "Test project", input: { folder: server.home, private: true }, by },
+			ctx,
+		);
+		const { workspace } = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{
+				workspace: project,
+				name: "Test session",
+				input: { shared: false, model: { provider, model: ids.model("faux-1"), thinking: "off" } },
+				by,
+			},
+			ctx,
+		);
+		const { token } = await (await ctx.get(SignIns, {})).issue(
+			{
+				person: user.person,
+				name: user.name,
+				provider: "test",
+				subject: user.person,
+				label: "browser test",
+				kind: "browser",
+			},
+			ctx,
+		);
+		return {
+			token,
+			path: targetPath([pi, project, workspace], { kind: "workspace", workspace }, { kind: "app", app: CodingApp }),
+		};
+	}, context);
+}
+
+async function ask(page: Page, message: string, reply: string) {
+	await page.getByRole("textbox", { name: "Message", exact: true }).fill(message);
+	await page.getByRole("button", { name: "Send", exact: true }).click();
+	await page.getByText(reply, { exact: true }).waitFor();
+}
+
+async function waitForFit(page: Page) {
+	await page.waitForFunction(() => {
+		const image = document.querySelector<HTMLImageElement>('img[alt="Browser page"]');
+		const stage = image?.parentElement?.parentElement?.parentElement;
+		return (
+			stage &&
+			image &&
+			stage.clientWidth > 0 &&
+			image.naturalWidth === stage.clientWidth &&
+			image.naturalHeight === stage.clientHeight
+		);
+	});
+}
+
+it("opens an agent-controlled browser beside chat, suspends control and stages page feedback", async (t) => {
+	let probes = 0;
+	const site = createServer((request, response) => {
+		if (request.url === "/probe") {
+			probes++;
+			response.end("ok");
+			return;
+		}
+		response.setHeader("Content-Type", "text/html");
+		response.end(
+			`<!doctype html><title>Fixture</title><a id="hero" style="position:fixed;inset:0;background:#0ae" href="/review">Review this</a>`,
+		);
+	});
+	site.listen(0, "127.0.0.1");
+	await once(site, "listening");
+	t.after(() => site[Symbol.asyncDispose]());
+	const address = site.address();
+	assert(address && typeof address !== "string");
+	const url = `http://127.0.0.1:${address.port}`;
+	const server = await testServer({ plugins: [await pluginRoot(t), TEST_MODEL_PROVIDER], idleMs: 60_000 }, context);
+	try {
+		const origin = `http://127.0.0.1:${server.port}`;
+		await using browser = await chromium.launch({ channel: "chromium" });
+		const { token, path } = await session(server, url);
+		const page = await browser.newPage({
+			viewport: { width: 1600, height: 1000 },
+			storageState: {
+				cookies: [],
+				origins: [{ origin, localStorage: [{ name: SIGN_IN_STORAGE, value: token }] }],
+			},
+		});
+		page.setDefaultTimeout(15_000);
+		await page.goto(origin + path);
+
+		await ask(page, "Open the fixture", "Navigation complete");
+		await page.getByRole("tab", { name: "Browser" }).waitFor();
+		const screen = page.getByRole("application", { name: "Interactive browser" });
+		await waitForFit(page);
+		const before = await screen.boundingBox();
+		await page.setViewportSize({ width: 1330, height: 800 });
+		await waitForFit(page);
+		const after = await screen.boundingBox();
+		assert.notEqual(before?.height, after?.height);
+		await page.getByRole("button", { name: "Take over" }).waitFor();
+		await screen.click();
+		await page.locator(`input[aria-label="Address"][value="${url}/review"]`).waitFor();
+
+		// Run the same script before and after Resume; the fixture records the real side effect.
+		const resume = page.getByRole("button", { name: "Resume" });
+		await resume.waitFor();
+		await ask(page, "Evaluate while paused", "First attempt complete");
+		assert.equal(probes, 0);
+		await resume.click();
+		await resume.waitFor({ state: "hidden" });
+		await ask(page, "Evaluate after resume", "Second attempt complete");
+		assert.equal(probes, 1);
+
+		await page.getByRole("button", { name: "Developer tools" }).click();
+		await page.getByRole("button", { name: "Network", exact: true }).click();
+		await page
+			.locator("pre")
+			.filter({ hasText: `${url}/probe` })
+			.waitFor();
+		await page.getByRole("button", { name: "Developer tools" }).click();
+		const responsive = page.getByRole("button", { name: "Responsive mode" });
+		await responsive.click();
+		await page.getByRole("button", { name: "Mobile", exact: true }).click();
+		await page.getByText("390 × 844", { exact: true }).waitFor();
+		await responsive.click();
+		await page.waitForFunction(
+			() => document.querySelector<HTMLImageElement>('img[alt="Browser page"]')?.naturalWidth === 390,
+		);
+		await page.getByRole("button", { name: "Annotate" }).click();
+		await screen.click();
+		const comment = "Improve the hero contrast";
+		await page.getByRole("textbox", { name: "Comment", exact: true }).fill(comment);
+		await page.getByRole("button", { name: "Save comment" }).click();
+		const transcript = page.getByRole("region", { name: "Conversation" });
+		assert.equal(await transcript.getByText(comment).count(), 0);
+		await page.getByRole("button", { name: "Send to Pi" }).click();
+		await transcript.getByText("Feedback received", { exact: true }).waitFor();
+		const sent = transcript.getByRole("article", { name: "You" }).filter({ hasText: comment });
+		assert.match(await sent.innerText(), /#hero/);
+		assert.match(await sent.innerText(), /"width":390,"height":844/);
+		await sent.getByRole("button", { name: /browser-1\.jpg/ }).waitFor();
+		await responsive.click();
+		await page.getByRole("button", { name: "Fit pane" }).click();
+		await responsive.click();
+		await waitForFit(page);
+		assert.deepEqual(server.errors, []);
+		assert.deepEqual(server.pageErrors, []);
+	} finally {
+		await server.close(context);
+	}
+});
