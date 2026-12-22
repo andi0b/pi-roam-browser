@@ -4,6 +4,9 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
+// Pi Roam's SSH plugin refuses to start on Windows. The browser only uses This device.
+export const localServer = process.platform === "win32" ? { leaveOut: ["ssh"] } : {};
+
 // Pi forbids nested plugins: the built-ins live under the checkout's node_modules in a development install.
 export async function pluginRoot(t: TestContext) {
 	const source = fileURLToPath(new URL("../", import.meta.url));

@@ -18,7 +18,7 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { chromium, type Page } from "playwright";
-import { pluginRoot } from "./plugin-root.ts";
+import { localServer, pluginRoot } from "./plugin-root.ts";
 
 // Only the model is scripted. Its calls go through code mode, the session worker and the plugin's server facet.
 async function session(server: TestServer, url: string) {
@@ -123,7 +123,10 @@ it("opens an agent-controlled browser beside chat, suspends control and stages p
 	const address = site.address();
 	assert(address && typeof address !== "string");
 	const url = `http://127.0.0.1:${address.port}`;
-	const server = await testServer({ plugins: [await pluginRoot(t), TEST_MODEL_PROVIDER], idleMs: 60_000 }, context);
+	const server = await testServer(
+		{ ...localServer, plugins: [await pluginRoot(t), TEST_MODEL_PROVIDER], idleMs: 60_000 },
+		context,
+	);
 	try {
 		const origin = `http://127.0.0.1:${server.port}`;
 		await using browser = await chromium.launch({ channel: "chromium" });

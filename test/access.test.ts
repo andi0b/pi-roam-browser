@@ -13,9 +13,10 @@ import { callerKey, makeWorkspace, SessionAccess, Things } from "@earendil-works
 import { AgentKind, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ids, owner, person, ROOT_CONVERSATION, testServer, thingsStore } from "@earendil-works/pi-roam/v1/testing";
 import { browserScope } from "../access.ts";
+import { localServer } from "./plugin-root.ts";
 
 it("binds access to the owner's session and checks effective sharing on each call", async (t) => {
-	const server = await testServer({}, context);
+	const server = await testServer(localServer, context);
 	t.after(() => server.close(context));
 	const user = await owner(server, context);
 	const by = { kind: "person", person: user.person } as const;
