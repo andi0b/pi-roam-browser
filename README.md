@@ -1,29 +1,48 @@
 # Pi Roam Browser
 
-Control a real Chromium tab beside a Pi Roam conversation. You and Pi see the same page. Open a local app or an HTTP(S) site, test its layout, and send Pi comments attached to elements or regions. The site needs no instrumentation.
+Open a real Chromium tab beside your Pi Roam conversation. Ask Pi to try a workflow, take control when you need to, then point to the exact element you want changed.
+
+![In Pi Roam, a reviewer pins a comment to the Explore button, sends it to Pi, and sees the button change to View route.](docs/demo.gif)
+
+*The demo uses a local example page and a scripted agent.*
 
 ## Install
 
-In Pi Roam, open **Plugins → Add plugin** and enter `git:github.com/rolandkakonyi/pi-roam-browser@main`. Review and install the source. Pi Roam runs plugin code on the server, so install only sources you trust.
+In **Plugins → Add plugin**, paste the following source, review it and install:
 
-In an owner-only session with a working folder on **This device**, select **+ → Browser**. If prompted, click **Install Chromium**. This uses the plugin's pinned Playwright CLI and the local Playwright browser cache, not your personal Chrome profile. The host needs network access for the download and must support sandboxed Chromium.
+```text
+git:github.com/rolandkakonyi/pi-roam-browser@main
+```
 
-## Use the pane
+Open an owner-only session with a working folder on **This device**, then choose **+ → Browser**. Select **Install Chromium** if prompted. The plugin downloads Playwright's matching Chromium build on the Pi Roam server. It doesn't use your personal Chrome profile.
 
-- Enter a URL or ask Pi to open one. For example: “Open localhost:3000, try signing up with an invalid email, and check for console errors.” Pi's browser tools open the pane without moving focus out of chat. `localhost` refers to the Pi Roam server.
-- Click **Take over** or interact with the page to pause the project's browser tools. **Resume** returns control. Closing the pane does not resume control. The conversation picker switches between the main agent and its subagents when available.
-- New tabs fit the pane by default. Drag the divider to change the page layout. The viewport stays steady while you annotate. Choosing a preset, entering dimensions, rotating or asking Pi to resize fixes that tab’s CSS viewport and scales the image to fit. Click the dimensions and select **Fit pane** to return to automatic sizing.
-- Select **Annotate**, click an element or drag a rectangle, write a comment and save it. Edit or remove numbered comments before **Send to Pi**. Each comment sends a full viewport JPEG, URL, viewport, coordinates and available DOM and style details. Review the entire viewport for sensitive content. Sending does not resume automation. Unsent comments live in the open pane; send them before closing or switching conversations.
-- Use **Developer tools** for recent console messages, errors, network request summaries and element inspection. Refresh to see new entries. The network view shows method, status, resource type and URL, not response bodies.
-- **File transfer** takes a Playwright selector and a project-relative path. Upload from an existing regular file, or click a download link to save to a new file in an existing folder. Paths are confined to the conversation's local working folder, including after resolving symlinks.
+- **Requirements:** Pi Roam 1.10 or later in the 1.x series, network access for installation, and a host that supports sandboxed Chromium. For Linux setup, see [Contributing](CONTRIBUTING.md#run-locally).
+- **Updates:** `@main` follows the branch when you update the plugin. To pin a release, replace `@main` with a [published tag](https://github.com/rolandkakonyi/pi-roam-browser/releases). Install only sources you trust: plugin code runs on the server.
 
-## Access and storage
+## Try it
 
-Each project has a persistent Chromium profile on the Pi Roam server. Conversations have separate tabs but **share sign-ins and site storage**. A session without a project has its own profile. After 30 minutes without interaction Chromium closes, discarding open tabs but keeping persistent site data. Profiles are under `rolandkakonyi.browser/` in the Pi's data directory. Signing out of a site affects the entire profile.
+> Open http://localhost:3000, try signing up with a test account, and check the console for errors.
 
-Browser access requires the owner or that session's worker, with no other participants granted access to the session or its agent. The plugin checks this on every command. This does not make old chat messages or attachments private if you share the session later.
+Pi's browser tools open the pane without moving focus out of chat. You can also enter an HTTP(S) URL yourself. `localhost` means the machine running Pi Roam.
 
-Takeover blocks new agent browser calls, cancels supported in-flight actions, discards pending results and keeps takeover diagnostics out of the agent's log. It is not a private browsing mode. It cannot undo scripts already running, stop the website itself or restrict independent shell tools. After Resume, Pi can inspect the resulting page and act with the project's sign-ins. Use dedicated test accounts and close sensitive pages before resuming.
+- **Take control.** Click **Take over** or interact with the page. Pi's browser tools pause across the project until you click **Resume**. Closing the pane or sending feedback does not resume control.
+- **Give feedback.** Select **Annotate**, click an element or drag over a region, and save a comment. Edit or remove numbered comments before **Send to Pi**. Send drafts before closing the pane or switching conversations.
+- **Inspect the page.** Open **Developer tools** for console messages, errors, network summaries or element inspection. Refresh to see new entries. Network summaries include URLs, not response bodies.
+- **Transfer files.** Enter a Playwright selector and a project-relative path. Upload a regular file or save a download to a new file in an existing directory inside the working folder.
+
+### Test a responsive layout
+
+Drag the divider to change the page's actual viewport. Click the dimensions for mobile, tablet, desktop, custom sizes or rotation. A fixed viewport scales to fit the pane. Choose **Fit pane** to return to automatic sizing. Resizing pauses while you annotate.
+
+<img src="docs/browser.png" width="800" alt="The Mobile preset shows a 390 by 844 CSS pixel viewport beside the agent's layout review.">
+
+## Before you sign in
+
+**Use test accounts.** Conversations have separate tabs but share a project's sign-ins and site storage. The conversation picker switches between the main agent and its subagents. A session without a project has its own profile. After 30 minutes without interaction Chromium closes, discarding tabs but keeping site data in `rolandkakonyi.browser/` under Pi's data directory.
+
+**Check the whole screen before sending.** Each comment includes a full viewport JPEG, the URL, coordinates and available DOM and style details. Previously sent messages can be seen if you share the session later.
+
+Takeover pauses browser tools, not scripts already running or other tools such as the shell. Read the [security boundaries and private reporting instructions](SECURITY.md) before using authenticated sites.
 
 ## Agent tools
 
@@ -36,17 +55,12 @@ text(await tools.rolandkakonyi__browser__tools__diagnostics({ panel: 'errors' })
 image(await tools.rolandkakonyi__browser__tools__screenshot({}));
 ```
 
-## Develop
+## Contribute
 
-Use Node.js 26.15.1 or later and npm. Playwright is a runtime dependency; Pi Roam supplies the plugin API. The tests use temporary profiles, local HTTP fixtures and a scripted model, not an existing Pi or personal browser session.
+See [Contributing](CONTRIBUTING.md) for setup and tests. [Report a bug or suggest a feature](https://github.com/rolandkakonyi/pi-roam-browser/issues/new/choose). Report security concerns [privately](https://github.com/rolandkakonyi/pi-roam-browser/security/advisories/new).
 
-```sh
-npm ci --ignore-scripts
-npm exec -- playwright install chromium --no-shell
-npm run check
-npm test
-npm run test:page
-npm run test:e2e
-```
+## License
 
-The end-to-end test runs a real Pi Roam test server and two browsers: one for the Pi UI and one for the page inside the pane.
+<img src="docs/icon.svg" width="32" align="left" alt="">
+
+[MIT](LICENSE). Pi Roam Browser is an independent plugin for Pi Roam.

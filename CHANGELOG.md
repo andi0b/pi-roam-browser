@@ -1,13 +1,10 @@
-## [Unreleased]
-
-### Changed
-
-- New tabs follow the pane size by default. Select **Fit pane** to return from a fixed viewport.
+# Changelog
 
 ## [0.1.0]
 
 ### Added
 
-- Chromium pane with conversation tabs, project profiles, responsive viewports and explicit human takeover.
+- A Chromium pane that fits the available space, with fixed desktop, tablet, mobile and custom viewports.
+- Conversation tabs, project profiles and project-wide human takeover.
 - Element and region comments with screenshot attachments and DOM context.
 - Agent browser tools, page JavaScript evaluation, diagnostics and working-folder file transfers.
