@@ -25,14 +25,30 @@ jobs:
           node-version: '26.15.1'
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Install the pushed revision in a disposable Pi Roam
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          pi_dir=$(mktemp -d)
+          roam() { node_modules/.bin/pi-roam "$@" --dir "$pi_dir"; }
+          trap 'roam stop >/dev/null' EXIT
+          roam start >/dev/null
+          roam plugin install "git:github.com/$GITHUB_REPOSITORY@$GITHUB_SHA" --yes
+          roam plugin list | grep -E 'rolandkakonyi\.browser +on +'
       - run: npm exec -- playwright install --with-deps chromium --no-shell
-      # Ubuntu restricts user namespaces for downloaded browsers. Use Chrome's
-      # installed sandbox helper rather than disabling Chromium's sandbox.
-      - name: Locate the Chromium sandbox
+      # Only the downloaded Chromium executable needs user namespaces for its
+      # sandbox. Keep Ubuntu's system-wide AppArmor restriction in place.
+      - name: Allow Chromium's sandbox on the hosted runner
         if: runner.os == 'Linux'
         run: |
-          test -u /opt/google/chrome/chrome-sandbox
-          echo "CHROME_DEVEL_SANDBOX=/opt/google/chrome/chrome-sandbox" >> "$GITHUB_ENV"
+          chrome=$(node -p "require('playwright').chromium.executablePath()")
+          test -x "$chrome"
+          sudo apparmor_parser -r <<EOF
+          abi <abi/4.0>,
+          profile pi-roam-chromium "$chrome" flags=(unconfined) {
+            userns,
+          }
+          EOF
       - run: npm test
       - run: npm run test:page
       - run: npm run test:e2e
