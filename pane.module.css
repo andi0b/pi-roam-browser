@@ -1,0 +1,226 @@
+.pane {
+	--line: var(--semantic-color-border-secondary);
+	--muted: var(--semantic-color-text-secondary);
+	--fill: var(--semantic-color-background-fill-secondary);
+	--accent: var(--semantic-color-background-fill-primary-information);
+	contain: size;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	width: 100%;
+	height: 100%;
+	color: var(--semantic-color-text-primary);
+	font-size: var(--semantic-typography-ui-secondary-font-size);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.pane :is(button, input, textarea, select) {
+	box-sizing: border-box;
+	font: inherit;
+	color: inherit;
+	border-radius: 7px;
+	padding: 4px 7px;
+	min-height: 28px;
+}
+.pane :is(button, input, textarea, select):focus-visible {
+	outline: 2px solid var(--semantic-color-focus-halo);
+	outline-offset: -2px;
+}
+.pane :is(input, textarea, select) {
+	background: var(--fill);
+	border: 1px solid var(--line);
+}
+.pane :is(input, textarea) {
+	min-width: 70px;
+	flex: 1;
+}
+.pane textarea {
+	flex-basis: 145px;
+	resize: vertical;
+}
+.pane input[type="number"] {
+	flex: 0 0 70px;
+	width: 70px;
+}
+.pane button {
+	background: transparent;
+	border: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.pane button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.pane button:enabled:hover {
+	background: var(--semantic-color-background-fill-ghost-hover);
+}
+.pane button[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-secondary-information);
+	color: var(--semantic-color-text-on-secondary-fill-information);
+}
+.pane button.primary,
+.pane button.primary:enabled:hover {
+	background: var(--semantic-color-background-fill-primary);
+	color: var(--semantic-color-text-on-primary-fill);
+}
+.pane button.primary:enabled:hover {
+	opacity: 0.85;
+}
+.bar,
+.row,
+.tabs,
+.status,
+.error,
+.note {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	padding: 4px 6px;
+	flex: none;
+}
+.row {
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.bar {
+	border-block: 1px solid var(--line);
+}
+.bar input {
+	min-width: 0;
+}
+.bar button {
+	padding: 4px;
+}
+.tabs {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.tabs > div {
+	display: flex;
+	flex: 0 1 155px;
+	min-width: 78px;
+	border-radius: 7px;
+}
+.tabs > div[data-active="true"] {
+	background: var(--fill);
+}
+.tabs button:first-child,
+.note button:first-child {
+	display: block;
+	flex: 1;
+	min-width: 0;
+	text-align: start;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.stage,
+.empty {
+	flex: 1;
+	min-height: 100px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--fill);
+}
+.empty {
+	flex-direction: column;
+	gap: 12px;
+	text-align: center;
+	padding: 16px;
+	overflow-wrap: anywhere;
+	color: var(--muted);
+}
+.stage {
+	overflow: hidden;
+}
+.screen {
+	position: relative;
+	overflow: hidden;
+	outline: 1px solid var(--line);
+}
+.input {
+	position: absolute;
+	inset: 0;
+	touch-action: none;
+	user-select: none;
+}
+.input[data-mode] {
+	cursor: crosshair;
+}
+.input img {
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+.region,
+.anchor {
+	position: absolute;
+	pointer-events: none;
+}
+.region,
+.anchor[data-selected="true"] {
+	outline: 2px solid var(--accent);
+	background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.anchor button,
+.anchor button:enabled:hover {
+	pointer-events: auto;
+	position: absolute;
+	min-width: 24px;
+	min-height: 24px;
+	padding: 2px;
+	border: 2px solid white;
+	border-radius: 24px 24px 24px 0;
+	box-shadow: 0 2px 6px #0004;
+	background: var(--accent);
+	color: white;
+	font-weight: 600;
+}
+.panel {
+	overflow: auto;
+	flex: none;
+	max-height: 40%;
+	border-block: 1px solid var(--line);
+}
+.panel p,
+.panel pre {
+	margin: 8px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.panel p {
+	color: var(--muted);
+}
+.status,
+.error {
+	justify-content: space-between;
+	color: var(--muted);
+	padding-inline: 10px;
+}
+.status span::before {
+	display: inline-block;
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	margin-inline-end: 7px;
+	background: currentColor;
+}
+.status[data-control="agent"] span::before {
+	background: var(--accent);
+}
+.status[data-control="human"] span::before {
+	background: var(--semantic-color-text-positive);
+}
+.error {
+	color: var(--semantic-color-text-negative);
+	overflow-wrap: anywhere;
+}
