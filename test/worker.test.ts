@@ -13,11 +13,11 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-roam/v1/worker";
 import { Shows } from "@earendil-works/pi-roam/v1/worker/harness";
-import { pluginRoot } from "./plugin-root.ts";
+import { localServer, pluginRoot } from "./plugin-root.ts";
 
 it("runs browser tools through code mode, shows the conversation's pane and returns a JPEG to the agent", async (t) => {
 	const root = await pluginRoot(t);
-	const server = await testServer({ plugins: [root, TEST_MODEL_PROVIDER] }, context);
+	const server = await testServer({ ...localServer, plugins: [root, TEST_MODEL_PROVIDER] }, context);
 	try {
 		const machine = await server.host.root(async (ctx) => {
 			const device = await ctx.get(OneThing, { kind: ThisDevice.name });
