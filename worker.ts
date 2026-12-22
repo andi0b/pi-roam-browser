@@ -38,7 +38,7 @@ const descriptions: Record<Tool, string> = {
 	tabs: "List this conversation's tabs (id, title, url), active tab id and viewport.",
 	read: "Read the active page's accessibility tree.",
 	screenshot: "Capture the viewport. Pass the result to image() to see the screenshot.",
-	resize: "Set the viewport width and height in CSS pixels (100–4096).",
+	resize: "Fix this tab’s viewport in CSS pixels (100–4096) instead of following the pane size.",
 	click: "Click the element matching a Playwright selector.",
 	fill: "Replace a field's value using a Playwright selector. An empty string clears it.",
 	type: "Type text into the focused element.",

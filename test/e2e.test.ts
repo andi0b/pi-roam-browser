@@ -90,6 +90,20 @@ async function ask(page: Page, message: string, reply: string) {
 	await page.getByText(reply, { exact: true }).waitFor();
 }
 
+async function waitForFit(page: Page) {
+	await page.waitForFunction(() => {
+		const image = document.querySelector<HTMLImageElement>('img[alt="Browser page"]');
+		const stage = image?.parentElement?.parentElement?.parentElement;
+		return (
+			stage &&
+			image &&
+			stage.clientWidth > 0 &&
+			image.naturalWidth === stage.clientWidth &&
+			image.naturalHeight === stage.clientHeight
+		);
+	});
+}
+
 it(
 	"opens an agent-controlled browser beside chat, suspends control and stages page feedback",
 	{ skip: process.env.PI_ROAM_BROWSER_TESTS !== "1" },
@@ -130,6 +144,13 @@ it(
 			await ask(page, "Open the fixture", "Navigation complete");
 			await page.getByRole("tab", { name: "Browser" }).waitFor();
 			const screen = page.getByRole("application", { name: "Interactive browser" });
+			await waitForFit(page);
+			const before = await screen.boundingBox();
+			await page.setViewportSize({ width: 1330, height: 800 });
+			await waitForFit(page);
+			const after = await screen.boundingBox();
+			assert.notEqual(before?.height, after?.height);
+			await page.getByRole("button", { name: "Take over" }).waitFor();
 			await screen.click();
 			await page.locator(`input[aria-label="Address"][value="${url}/review"]`).waitFor();
 
@@ -171,6 +192,10 @@ it(
 			assert.match(await sent.innerText(), /#hero/);
 			assert.match(await sent.innerText(), /"width":390,"height":844/);
 			await sent.getByRole("button", { name: /browser-1\.jpg/ }).waitFor();
+			await responsive.click();
+			await page.getByRole("button", { name: "Fit pane" }).click();
+			await responsive.click();
+			await waitForFit(page);
 			assert.deepEqual(server.errors, []);
 			assert.deepEqual(server.pageErrors, []);
 		} finally {

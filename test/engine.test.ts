@@ -54,6 +54,22 @@ async function until(state: () => Promise<BrowserState>, matches: (snapshot: Bro
 	assert.fail("Timed out waiting for browser state");
 }
 
+test("pane measurements resize automatic tabs without taking over or replacing an agent's viewport", async (t) => {
+	const { human, run, evaluate } = await fixture(t);
+	const pane = { width: 509, height: 714 };
+	const first = (await human({ action: "state", pane })).state!;
+	assert.equal(first.control, "idle");
+	assert.deepEqual(await evaluate("[innerWidth, innerHeight]"), [509, 714]);
+	await run({ action: "resize", width: 375, height: 720 });
+	const fixed = (await human({ action: "state", pane })).state!;
+	assert.equal(fixed.fitPane, false);
+	assert.deepEqual(await evaluate("[innerWidth, innerHeight]"), [375, 720]);
+	await run({ action: "new" });
+	assert.deepEqual((await human({ action: "state", pane })).state!.viewport, pane);
+	await run({ action: "switch", tab: first.active });
+	assert.equal((await human({ action: "state", pane })).state!.fitPane, false);
+});
+
 test("Chromium renders revisioned JPEG frames, accepts input and captures matching DOM, style and region data", async (t) => {
 	const { url, run, human, state, evaluate } = await fixture(t);
 	await run({ action: "navigate", url });

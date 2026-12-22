@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { useRef, useState } from "react";
 import styles from "./pane.module.css";
-import type { Annotation, BrowserState, Command, Panel, Reply, Viewport } from "./protocol.ts";
+import type { Annotation, BrowserState, Command, Panel, Reply } from "./protocol.ts";
 import { bounds, Screen } from "./screen.tsx";
 import { type Run, useBrowser } from "./use-browser.ts";
 
@@ -117,8 +117,8 @@ function Navigation({ state, act }: { state: BrowserState; act: Action }) {
 }
 
 const presets = { Desktop: [1280, 800], Tablet: [768, 1024], Mobile: [390, 844] };
-function Responsive({ viewport, act }: { viewport: Viewport; act: Action }) {
-	const { width, height } = viewport;
+function Responsive({ state, act }: { state: BrowserState; act: Action }) {
+	const { width, height } = state.viewport;
 	return (
 		<form
 			className={styles.row}
@@ -128,11 +128,14 @@ function Responsive({ viewport, act }: { viewport: Viewport; act: Action }) {
 				act({ action: "resize", width: Number(data.get("width")), height: Number(data.get("height")) });
 			}}
 		>
+			<button type="button" aria-pressed={state.fitPane} onClick={() => act({ action: "fit" })}>
+				Fit pane
+			</button>
 			{Object.entries(presets).map(([name, [w, h]]) => (
 				<button
 					type="button"
 					key={name}
-					aria-pressed={width === w && height === h}
+					aria-pressed={!state.fitPane && width === w && height === h}
 					onClick={() => act({ action: "resize", width: w, height: h })}
 				>
 					{name}
@@ -217,7 +220,8 @@ function Pin({
 }
 
 export function BrowserPane({ run, send }: BrowserProps) {
-	const { pane, state, installation, installing, install, act, error, setError, connectionError } = useBrowser(run);
+	const { pane, pendingSize, state, installation, installing, install, act, error, setError, connectionError } =
+		useBrowser(run);
 	const [tool, setTool] = useState<Tool>();
 	const [output, setOutput] = useState<{ tab: string; tool: Tool; text: string }>();
 	const active = state?.active ?? "";
@@ -331,7 +335,7 @@ export function BrowserPane({ run, send }: BrowserProps) {
 							<UploadFileIcon size={17} />
 						</button>
 					</div>
-					{responsive && <Responsive key={size} viewport={state.viewport} act={act} />}
+					{responsive && <Responsive key={size} state={state} act={act} />}
 					{tool === "files" && <Files act={act} />}
 					{state.frame && state.active ? (
 						<Screen
@@ -339,6 +343,7 @@ export function BrowserPane({ run, send }: BrowserProps) {
 							human={human}
 							frame={state.frame}
 							viewport={state.viewport}
+							pendingSize={state.fitPane && !showNotes ? pendingSize : undefined}
 							mode={showNotes ? "annotate" : tool === "elements" ? "inspect" : undefined}
 							action={interact}
 						>
