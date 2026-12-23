@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
-// Pi Roam's SSH plugin refuses to start on Windows. The browser only uses This device.
+// Pi Roam's SSH plugin refuses to start on Windows.
 export const localServer = process.platform === "win32" ? { leaveOut: ["ssh"] } : {};
 
 // Pi forbids nested plugins: the built-ins live under the checkout's node_modules in a development install.
@@ -13,7 +13,7 @@ export async function pluginRoot(t: TestContext) {
 	const root = await realpath(await mkdtemp(join(tmpdir(), "pi-roam-browser-test-")));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	for (const name of await readdir(source)) {
-		if (/\.(tsx?|css)$/.test(name) || name === "plugin.json" || name === "package.json") {
+		if (/\.(tsx?|css|cjs)$/.test(name) || name === "plugin.json" || name === "package.json") {
 			await copyFile(join(source, name), join(root, name));
 		}
 	}

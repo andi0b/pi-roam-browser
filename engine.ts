@@ -268,10 +268,15 @@ export class BrowserEngine {
 		this.chromium = browser;
 		this.idleMs = idleMs;
 	}
-	async run(scope: Scope, command: Command): Promise<Reply> {
-		let project = this.projects.get(scope.project);
+	async run(
+		scope: Scope,
+		command: Command,
+		proxy?: { server: string; username: string; password: string },
+	): Promise<Reply> {
+		const key = scope.machine ? `${scope.machine}\0${scope.conversation}\0${scope.project}` : scope.project;
+		let project = this.projects.get(key);
 		if (!project) {
-			const profile = join(this.root, createHash("sha256").update(scope.project).digest("hex"));
+			const profile = join(this.root, createHash("sha256").update(key).digest("hex"));
 			project = new Project(
 				() =>
 					this.chromium.launchPersistentContext(profile, {
@@ -279,12 +284,26 @@ export class BrowserEngine {
 						chromiumSandbox: true,
 						viewport,
 						headless: true,
+						...(proxy
+							? {
+									proxy: { ...proxy, bypass: "<-loopback>" },
+									args: ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+								}
+							: {}),
 					}),
 				this.idleMs,
 			);
-			this.projects.set(scope.project, project);
+			this.projects.set(key, project);
 		}
 		return project.run(scope, command);
+	}
+	async reset(scope: Scope) {
+		const key = scope.machine ? `${scope.machine}\0${scope.conversation}\0${scope.project}` : scope.project;
+		const project = this.projects.get(key);
+		if (project) {
+			this.projects.delete(key);
+			await project.close();
+		}
 	}
 	async close() {
 		await Promise.all([...this.projects.values()].map((project) => project.close()));

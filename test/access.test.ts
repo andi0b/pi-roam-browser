@@ -60,6 +60,27 @@ it("binds access to the owner's session and checks effective sharing on each cal
 	};
 	assert.deepEqual(await scope(user), expected);
 	assert.deepEqual(await scope(worker), { ...expected, agent: true });
+	// Exercise remote selection and the live machine tick check without connecting an SSH host.
+	const remoteThings = (allow: boolean) =>
+		new Proxy(things, {
+			get(target, property) {
+				if (property !== "answerOf") return Reflect.get(target, property, target);
+				return async (...args: Parameters<typeof things.answerOf>) => {
+					const answer = await target.answerOf(...args);
+					return answer && { ...answer, kind: "pi.ssh.host", ticks: allow ? answer.ticks : [] };
+				};
+			},
+		});
+	const remote = (principal: PiRoamPrincipal, allow: boolean) =>
+		server.host.root((ctx) => browserScope(remoteThings(allow), session, ROOT_CONVERSATION, ctx), context, {
+			principal,
+		});
+	const remoteScope = await remote(user, true);
+	assert.ok(remoteScope.machine);
+	assert.equal(remoteScope.folder, server.home);
+	assert.equal((await remote(worker, true)).agent, true);
+	await assert.rejects(remote(user, false), /owner-only session/);
+	await assert.rejects(remote(worker, false), /owner-only session/);
 	const denied = /owner-only session/;
 	const sub = ids.conversation("2");
 	await assert.rejects(scope(user, session, sub), denied);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -8,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { BrowserEngine } from "../engine.ts";
 import type { BrowserState, Command, Scope } from "../protocol.ts";
+import { startStdioHttpProxy } from "../proxy-transport.ts";
 
 async function fixture(t: TestContext, idle?: number) {
 	const root = await mkdtemp(join(tmpdir(), "pi-roam-browser-"));
@@ -182,4 +184,52 @@ test("pane polling does not keep an idle profile alive or release takeover", asy
 	await human({ action: "resume" });
 	await run({ action: "new" });
 	assert.equal((await state()).tabs.length, 1);
+});
+
+test("remote engine uses authenticated proxy for loopback and isolates machine profiles", async (t) => {
+	const { engine, folder, url } = await fixture(t);
+	const child = spawn(process.execPath, ["proxy-remote.cjs"], { stdio: ["pipe", "pipe", "pipe"] });
+	const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+	let frames = 0;
+	const proxy = await startStdioHttpProxy(
+		{
+			write(data) {
+				frames++;
+				child.stdin.write(data);
+			},
+			close() {
+				child.stdin.end();
+			},
+			exited,
+			onStdout(cb) {
+				child.stdout.on("data", cb);
+				return () => {
+					child.stdout.off("data", cb);
+				};
+			},
+		},
+		{ username: "user", password: "password" },
+	);
+	t.after(async () => {
+		await proxy.close();
+		await exited;
+	});
+	const scope: Scope = {
+		folder,
+		project: "proxy-project",
+		conversation: "session:main",
+		agent: true,
+		machine: "remote",
+	};
+	const auth = { server: proxy.url, username: "user", password: "password" };
+	await engine.run(scope, { action: "navigate", url }, auth);
+	assert.ok(frames > 0, "loopback request must pass through remote relay");
+	assert.equal(
+		(await engine.run(scope, { action: "evaluate", script: "document.title" }, auth)).result,
+		"Browser test",
+	);
+	assert.equal(
+		(await engine.run({ ...scope, machine: "other" }, { action: "evaluate", script: "document.title" }, auth)).result,
+		"",
+	);
 });

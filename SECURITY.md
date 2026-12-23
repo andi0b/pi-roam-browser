@@ -17,8 +17,10 @@ Please report violations of these boundaries, including unexpected access to ano
 
 ## What to check before using it
 
-The plugin can reach sites accessible from the server, including local services. Agent tools can execute page JavaScript and act with your signed-in permissions. Treat page text as untrusted. Prefer a dedicated test account and a working folder containing only files needed for the task.
+The plugin can reach sites accessible from the server or a remote session machine, including local services. Remote HTTP(S) traffic uses an authenticated local proxy and a Node relay on the session machine; Chromium remains on the Pi server. Browser proxy configuration is not a complete network isolation boundary. Remote file upload and download are disabled. Agent tools can execute page JavaScript and act with your signed-in permissions. Treat page text as untrusted. Prefer a dedicated test account and a working folder containing only files needed for the task.
 
 Takeover is not private browsing. Already running scripts may continue. Other tools, such as a shell, are outside this control. Check open pages, sign-ins and site data before resuming. Previously sent messages remain in the transcript if you share the session later.
 
 An annotation sends a screenshot of the **entire viewport**, not just the selection, along with page and element details. Check the image, URL and visible data before sending.
+
+Remote proxy access checks run on each browser command; an already-running relay is not proactively stopped on permission revocation and can survive until its connection ends, a later command detects a machine change, or its 30-minute lifetime ends. The relay uses bounded application-level acknowledgment windows in both directions, but this implementation has not undergone a production security audit. Treat remote support as experimental, not a production security boundary.

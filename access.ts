@@ -1,6 +1,7 @@
 import {
 	type Ctx,
 	forbidden,
+	idOf,
 	NO_THING,
 	type PersonId,
 	type PiRoamPrincipal,
@@ -12,7 +13,7 @@ import {
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
-import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { Machine, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { callerKey, SessionAccess, type Things, WorkspaceKindOf } from "@earendil-works/pi-roam/v1/server";
 import { AgentKind } from "@earendil-works/pi-roam/v1/sessions";
@@ -20,7 +21,7 @@ import { messages } from "./messages.ts";
 import type { Scope } from "./protocol.ts";
 
 function denied() {
-	return forbidden("Browser requires an owner-only session with a local working folder.", {
+	return forbidden("Browser requires an owner-only session with an accessible working folder.", {
 		message: messages.message("denied"),
 	});
 }
@@ -78,7 +79,11 @@ export async function browserScope(
 	const location = own !== undefined ? own : primary !== undefined ? primary : agent.location.value;
 	if (!location) throw denied();
 	const machine = await things.answerOf({ workspace: session, thing: location.machine, callerKey: caller }, ctx);
-	if (machine?.kind !== ThisDevice.name || !machine.ticks.includes(principal.kind === "worker" ? "work" : "use")) {
+	if (
+		!machine ||
+		!idOf(Machine, { thing: location.machine, kind: machine.kind, implements: machine.implements }) ||
+		!machine.ticks.includes(principal.kind === "worker" ? "work" : "use")
+	) {
 		throw denied();
 	}
 	ctx.abortSignal?.throwIfAborted();
@@ -87,5 +92,6 @@ export async function browserScope(
 		conversation: `${session}:${conversation}`,
 		folder: location.folder,
 		agent: principal.kind === "worker",
+		...(machine.kind === ThisDevice.name ? {} : { machine: location.machine }),
 	};
 }

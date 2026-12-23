@@ -1,6 +1,6 @@
 import { int, lit, num, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
 
-export type Scope = { project: string; conversation: string; folder: string; agent: boolean };
+export type Scope = { project: string; conversation: string; folder: string; agent: boolean; machine?: string };
 export type Point = { x: number; y: number };
 export type Viewport = { width: number; height: number };
 export type Region = Point & Viewport;
